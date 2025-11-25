@@ -1,0 +1,14 @@
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pacs.008.001.02">
+  <GrpHdr>
+    <MsgId>REF-103-0001</MsgId>
+    <CreDtTm>2023-01-01T12:00:00</CreDtTm>
+  </GrpHdr>
+  <CdtTrfTxInf>
+    <PmtId>
+      <InstrId>INSTR-0001</InstrId>
+    </PmtId>
+    <Amt>
+      <InstdAmt Ccy="EUR">1000.00</InstdAmt>
+    </Amt>
+  </CdtTrfTxInf>
+</Document>

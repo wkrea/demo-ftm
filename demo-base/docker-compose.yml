@@ -1,0 +1,154 @@
+version: "3.8"
+services:
+  mq:
+    image: ibmcom/mq:latest
+    container_name: mq
+    environment:
+      LICENSE: "accept"
+      MQ_QMGR_NAME: "QM1"
+      MQ_ENABLE_METRICS: "false"
+    ports:
+      - "1414:1414"
+      - "9443:9443"
+    volumes:
+      - ./mq/data:/var/mqm
+      - ./mq/mq-setup.mqsc:/etc/mqm/mq-setup.mqsc:ro
+    healthcheck:
+      test: ["CMD", "bash", "-lc", "dspmq | grep QM1 || exit 1"]
+      interval: 10s
+      retries: 20
+    restart: unless-stopped
+
+  mq-init:
+    image: ibmcom/mq:latest
+    container_name: mq-init
+    depends_on:
+      - mq
+    entrypoint: ["/bin/bash","-lc"]
+    command: >
+      "sleep 12 &&
+       runmqsc QM1 < /etc/mqm/mq-setup.mqsc &&
+       echo 'MQ setup applied' ||
+       (echo 'mq-setup failed' && exit 1)"
+    volumes:
+      - ./mq/mq-setup.mqsc:/etc/mqm/mq-setup.mqsc:ro
+    restart: "no"
+
+  ace:
+    image: ibmcom/ace:latest
+    container_name: ace
+    environment:
+      LICENSE: "accept"
+      ACE_ADMIN_PASSWORD: "admin"
+    ports:
+      - "7600:7600"
+    volumes:
+      - ./ace:/home/aceuser/ace-server
+    depends_on:
+      - mq
+      - db2
+    restart: unless-stopped
+
+  db2:
+    image: ibmcom/db2:latest
+    container_name: db2
+    environment:
+      LICENSE: "accept"
+      DB2INST1_PASSWORD: "db2inst1-pw"
+      DBNAME: "APPDB"
+    ports:
+      - "50000:50000"
+    volumes:
+      - ./db2/data:/database
+      - ./db2/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD", "bash", "-lc", "su - db2inst1 -c \"db2 connect to APPDB || exit 1\""]
+      interval: 10s
+      retries: 20
+    restart: unless-stopped
+
+  dev-desktop:
+    build:
+      context: ./desktop
+      dockerfile: Dockerfile
+    image: demo/dev-desktop:latest
+    container_name: dev-desktop
+    environment:
+      - USER=developer
+      - PASSWORD=devpass
+      - RESOLUTION=1366x768
+    ports:
+      - "5901:5901"
+      - "6901:6901"
+    volumes:
+      - ./desktop/workspace:/home/developer/workspace
+      - ./desktop/installers:/home/developer/installer:rw
+    restart: unless-stopped
+    depends_on:
+      - mq
+      - ace
+      - db2
+
+  ace-toolkit:
+    build:
+      context: ./ace-toolkit
+      dockerfile: Dockerfile
+    image: demo/ace-toolkit-desktop:latest
+    container_name: ace-toolkit-desktop
+    environment:
+      - USER=developer
+      - PASSWORD=devpass
+      - RESOLUTION=1366x768
+    ports:
+      - "5903:5901"
+      - "6903:6901"
+    volumes:
+      - ./ace-toolkit/installers:/home/developer/installer:rw
+      - ./ace-toolkit/workspace:/home/developer/workspace
+    restart: unless-stopped
+    depends_on:
+      - ace
+      - mq
+      - db2
+
+  mq-explorer:
+    build:
+      context: ./mq-explorer
+      dockerfile: Dockerfile
+    image: demo/mq-explorer-desktop:latest
+    container_name: mq-explorer-desktop
+    environment:
+      - USER=developer
+      - PASSWORD=devpass
+      - RESOLUTION=1366x768
+    ports:
+      - "5904:5901"
+      - "6904:6901"
+    volumes:
+      - ./mq-explorer/installers:/home/developer/installer:rw
+      - ./mq-explorer/workspace:/home/developer/workspace
+    restart: unless-stopped
+    depends_on:
+      - mq
+
+  cloudbeaver:
+    image: dbeaver/cloudbeaver:latest
+    container_name: cloudbeaver
+    environment:
+      - CB_INIT_CONFIG=/opt/cloudbeaver/conf
+    ports:
+      - "8978:8978"
+    volumes:
+      - ./cloudbeaver/data:/opt/cloudbeaver/workspace
+      - ./cloudbeaver/conf:/opt/cloudbeaver/conf:ro
+    restart: unless-stopped
+    depends_on:
+      - db2
+
+networks:
+  default:
+    name: demo_network
+
+volumes:
+  mqdata:
+  db2data:

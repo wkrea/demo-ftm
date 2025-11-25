@@ -1,0 +1,10 @@
+# installers and workspace
+**/installers/*
+**/installer/*
+*.log
+/.vscode
+/.idea
+/.DS_Store
+node_modules/
+*.zip
+*.tar.gz

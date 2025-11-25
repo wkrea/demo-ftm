@@ -1,0 +1,34 @@
+-- Ejemplo ESQL muy básico (esqueleto) para Compute Node
+CREATE COMPUTE MODULE TransformMTtoMX
+  CREATE FUNCTION Main() RETURNS BOOLEAN
+  BEGIN
+    DECLARE mtText CHARACTER CAST(InputRoot.BLOB.BLOB AS CHARACTER CCSID 1208);
+
+    -- Detectar tipo MT (ejemplo simple)
+    DECLARE msgType CHARACTER '';
+    IF POSITION('MT103' IN mtText) > 0 OR POSITION(':103:' IN mtText) > 0 THEN
+      SET msgType = 'MT103';
+    ELSEIF POSITION('MT202' IN mtText) > 0 OR POSITION(':202:' IN mtText) > 0 THEN
+      SET msgType = 'MT202';
+    ELSEIF POSITION('MT102' IN mtText) > 0 OR POSITION(':102:' IN mtText) > 0 THEN
+      SET msgType = 'MT102';
+    ELSE
+      SET msgType = 'UNKNOWN';
+    END IF;
+
+    -- Ejemplo: extraer referencia :20:
+    DECLARE refPos INT POSITION(':20:' IN mtText);
+    DECLARE refVal CHARACTER '';
+    IF refPos > 0 THEN
+      SET refVal = TRIM(SUBSTR(mtText, refPos + 4, 32));
+    ELSE
+      SET refVal = 'NOREF';
+    END IF;
+
+    -- Construcción simplificada de un XML ISO20022 (demo)
+    SET OutputRoot.XMLNSC = CREATE LASTCHILD OF OutputRoot DOMAIN 'XMLNSC' PARSE
+      ('<Document><GrpHdr><MsgId>' || refVal || '</MsgId><MsgType>' || msgType || '</MsgType></GrpHdr></Document>' AS CHARACTER);
+
+    RETURN TRUE;
+  END;
+END MODULE;
